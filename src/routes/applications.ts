@@ -21,6 +21,7 @@ declare module "fastify" {
   interface FastifyRequest {
     investorCode: string | null;
     applicationIssue: string | null;
+    applicationOutcome: string | null;
   }
 }
 
@@ -32,9 +33,13 @@ export function sendDecision(reply: FastifyReply, decision: Decision) {
 async function investorGuard(request: FastifyRequest, reply: FastifyReply) {
   try {
     const token = await request.jwtVerify<{ sub?: string }>();
-    if (!token.sub) return reply.code(401).send({ reason: "unauthorized" });
+    if (!token.sub) {
+      request.applicationOutcome = "unauthorized";
+      return reply.code(401).send({ reason: "unauthorized" });
+    }
     request.investorCode = token.sub;
   } catch {
+    request.applicationOutcome = "unauthorized";
     return reply.code(401).send({ reason: "unauthorized" });
   }
 }
@@ -42,22 +47,29 @@ async function investorGuard(request: FastifyRequest, reply: FastifyReply) {
 export function registerApplications(app: FastifyInstance, write: Pool, control: Pool): void {
   app.decorateRequest("investorCode", null);
   app.decorateRequest("applicationIssue", null);
+  app.decorateRequest("applicationOutcome", null);
   app.post("/issues/:id/applications", { onRequest: investorGuard }, async (request, reply) => {
     const params = idParam.safeParse(request.params);
-    if (!params.success) return reply.code(404).send({ reason: "issue_not_found" });
+    if (!params.success) {
+      request.applicationOutcome = "issue_not_found";
+      return reply.code(404).send({ reason: request.applicationOutcome });
+    }
     const issue = params.data.id.toLowerCase();
     request.applicationIssue = issue;
     const key = keySpec.safeParse(request.headers["idempotency-key"]);
     const body = requestSpec.safeParse(request.body);
     if (!key.success || !body.success) {
-      return reply.code(422).send({ reason: key.success ? "invalid_lines" : "invalid_idempotency_key" });
+      request.applicationOutcome = key.success ? "invalid_lines" : "invalid_idempotency_key";
+      return reply.code(422).send({ reason: request.applicationOutcome });
     }
     const lines = JSON.stringify(body.data.lines);
     const digest = createHash("sha256").update(issue).update("\n").update(lines).digest("hex");
     const result = await write.query<Decision>("SELECT * FROM ncd_apply($1, $2, $3, $4, $5)", [
       issue, request.investorCode, key.data, digest, lines,
     ]);
-    return sendDecision(reply, result.rows[0]!);
+    const decision = result.rows[0]!;
+    request.applicationOutcome = decision.replay ? "idempotent_replay" : String(decision.body.reason ?? "accepted");
+    return sendDecision(reply, decision);
   });
 
   app.post("/applications/:id/withdraw", { onRequest: investorGuard }, async (request, reply) => {

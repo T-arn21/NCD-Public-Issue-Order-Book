@@ -1,0 +1,35 @@
+name: Verify order book
+
+on:
+  push:
+    branches: [main, "codex/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  order-book:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start a clean Compose stack
+        run: |
+          docker compose up -d --build
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/readyz
+      - name: Run the API and transaction tests
+        run: docker compose exec -T api node --test 'dist/test/*.test.js'
+      - name: Verify readiness during a database outage
+        run: |
+          docker compose stop db
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/readyz)" = 503
+          curl --fail --silent --show-error http://127.0.0.1:3000/healthz
+          docker compose up -d db
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/readyz
+      - name: Run and reconcile the opening-minute burst
+        run: docker compose exec -T api node dist/scripts/burst.js http://127.0.0.1:3000
+      - name: Inspect container status on failure
+        if: failure()
+        run: docker compose ps -a

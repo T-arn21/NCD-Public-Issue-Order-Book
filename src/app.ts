@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import type { PoolConfig } from "pg";
 import type { Config } from "./config.js";
 import { createPool } from "./db.js";
+import { registerObservability } from "./observability.js";
 import { registerAdmin } from "./routes/admin.js";
 import { registerApplications } from "./routes/applications.js";
 import { registerIssues } from "./routes/issues.js";
@@ -52,6 +53,7 @@ export async function buildApp(config: Config, database: PoolConfig = {}) {
     verify: { algorithms: ["HS256"] },
   });
   registerAdmin(app, adminPool, config);
+  registerObservability(app, controlPool);
   registerApplications(app, writePool, controlPool);
   registerIssues(app, controlPool, closePool, config.adminKey);
   registerOperations(app, opsPool);
