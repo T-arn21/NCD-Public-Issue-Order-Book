@@ -1,0 +1,53 @@
+user nginx;
+worker_processes auto;
+worker_rlimit_nofile 65536;
+error_log /dev/stderr warn;
+
+events {
+    worker_connections 65536;
+}
+
+http {
+    access_log off;
+
+    upstream order_book {
+        server api:3000;
+        keepalive 64;
+    }
+
+    server {
+        listen 80 default_server;
+        server_name ${NCD_PUBLIC_IP};
+
+        location ^~ /.well-known/acme-challenge/ {
+            root /var/www/acme;
+            try_files $uri =404;
+        }
+
+        location / {
+            return 308 https://${NCD_PUBLIC_IP}$request_uri;
+        }
+    }
+
+    server {
+        listen 443 ssl default_server;
+        http2 on;
+        http2_max_concurrent_streams 128;
+        server_name ${NCD_PUBLIC_IP};
+
+        ssl_certificate /etc/letsencrypt/live/ncd-public-ip/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/ncd-public-ip/privkey.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        client_max_body_size 1m;
+
+        location / {
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_connect_timeout 5s;
+            proxy_read_timeout 90s;
+            proxy_pass http://order_book;
+        }
+    }
+}

@@ -1,0 +1,45 @@
+x-production: &production
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  ADMIN_KEY: ${ADMIN_KEY:?Set ADMIN_KEY in .env}
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+  PAN_SECRET: ${PAN_SECRET:?Set PAN_SECRET in .env}
+
+x-file-limit: &file-limit
+  nofile:
+    soft: 65536
+    hard: 65536
+
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+  migrate:
+    environment: *production
+
+  api:
+    environment: *production
+    ulimits: *file-limit
+
+  proxy:
+    image: nginx:stable-alpine
+    environment:
+      NCD_PUBLIC_IP: ${NCD_PUBLIC_IP:?Set NCD_PUBLIC_IP in .env}
+    command:
+      - sh
+      - -ec
+      - |
+        envsubst '$$NCD_PUBLIC_IP' < /opt/ncd/nginx.conf.template > /etc/nginx/nginx.conf
+        exec nginx -g 'daemon off;'
+    volumes:
+      - ./deploy/nginx.conf.template:/opt/ncd/nginx.conf.template:ro
+      - ${NCD_ACME_WEBROOT:-/var/www/acme}:/var/www/acme:ro
+      - ${NCD_CERT_DIR:-/etc/letsencrypt}:/etc/letsencrypt:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    ulimits: *file-limit
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped

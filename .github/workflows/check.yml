@@ -30,6 +30,28 @@ jobs:
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/readyz
       - name: Run and reconcile the opening-minute burst
         run: docker compose exec -T api node dist/scripts/burst.js http://127.0.0.1:3000
+      - name: Verify the production proxy and HTTPS burst transport
+        env:
+          NCD_PUBLIC_IP: 127.0.0.1
+          POSTGRES_PASSWORD: ncd_local_password
+          ADMIN_KEY: local-admin-key-change-before-deploy
+          JWT_SECRET: local-jwt-secret-at-least-32-characters
+          PAN_SECRET: local-pan-secret-at-least-32-characters
+        run: |
+          export NCD_CERT_DIR="$RUNNER_TEMP/ncd-certs"
+          export NCD_ACME_WEBROOT="$RUNNER_TEMP/ncd-acme"
+          leaf="$NCD_CERT_DIR/live/ncd-public-ip"
+          mkdir -p "$leaf" "$NCD_ACME_WEBROOT"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' \
+            -addext 'subjectAltName=IP:127.0.0.1' -keyout "$leaf/privkey.pem" -out "$leaf/fullchain.pem"
+          docker compose -f compose.yaml -f compose.oci.yaml config --quiet
+          docker compose -f compose.yaml -f compose.oci.yaml up -d --no-deps proxy
+          cert="$leaf/fullchain.pem"
+          curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 \
+            --cacert "$cert" https://127.0.0.1/readyz
+          docker run --rm --network host -e ADMIN_KEY -e BURST_CLIENTS=200 -e BURST_ATTEMPTS=200 \
+            -e NODE_EXTRA_CA_CERTS=/tmp/ncd-ca.pem -v "$cert:/tmp/ncd-ca.pem:ro" \
+            ncd-order-book:local node dist/scripts/burst.js https://127.0.0.1
       - name: Inspect container status on failure
         if: failure()
         run: docker compose ps -a
