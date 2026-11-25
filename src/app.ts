@@ -5,6 +5,8 @@ import type { PoolConfig } from "pg";
 import type { Config } from "./config.js";
 import { createPool } from "./db.js";
 import { registerAdmin } from "./routes/admin.js";
+import { registerApplications } from "./routes/applications.js";
+import { registerIssues } from "./routes/issues.js";
 import { registerOperations } from "./routes/operations.js";
 
 export async function buildApp(config: Config, database: PoolConfig = {}) {
@@ -14,14 +16,18 @@ export async function buildApp(config: Config, database: PoolConfig = {}) {
     genReqId: () => randomUUID(),
   });
   const adminPool = createPool(8, database);
+  const writePool = createPool(8, { ...database, connectionTimeoutMillis: 0 });
+  const controlPool = createPool(4, database);
+  const closePool = createPool(2, database);
   const opsPool = createPool(2, {
     ...database, connectionTimeoutMillis: 1_000, query_timeout: 1_000,
   });
-  for (const pool of [adminPool, opsPool]) {
+  const pools = [adminPool, writePool, controlPool, closePool, opsPool];
+  for (const pool of pools) {
     pool.on("error", (error) => app.log.error({ code: (error as NodeJS.ErrnoException).code }, "database connection error"));
   }
   app.addHook("onClose", async () => {
-    await Promise.all([adminPool.end(), opsPool.end()]);
+    await Promise.all(pools.map((pool) => pool.end()));
   });
   app.addHook("onRequest", async (request, reply) => {
     reply.header("X-Request-Id", request.id);
@@ -46,6 +52,8 @@ export async function buildApp(config: Config, database: PoolConfig = {}) {
     verify: { algorithms: ["HS256"] },
   });
   registerAdmin(app, adminPool, config);
+  registerApplications(app, writePool, controlPool);
+  registerIssues(app, controlPool, closePool, config.adminKey);
   registerOperations(app, opsPool);
   return app;
 }

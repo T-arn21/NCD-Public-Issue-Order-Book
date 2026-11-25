@@ -32,7 +32,7 @@ export async function transaction<T>(
   }
 }
 
-export const schemaVersion = "001_schema.sql";
+export const schemaVersion = "002_order_book.sql";
 
 export const issueStateQuery = `
   SELECT jsonb_build_object(
