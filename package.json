@@ -1,0 +1,25 @@
+{
+  "name": "ncd-public-issue-order-book",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/src/server.js",
+    "migrate": "node dist/src/migrate.js",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "burst": "node dist/scripts/burst.js"
+  },
+  "dependencies": {
+    "@fastify/jwt": "^10.0.0",
+    "fastify": "^5.6.0",
+    "pg": "^8.16.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^5.9.0"
+  }
+}

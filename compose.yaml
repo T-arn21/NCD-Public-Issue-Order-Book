@@ -1,0 +1,47 @@
+x-app: &app
+  build: .
+  image: ncd-order-book:local
+  environment:
+    PGHOST: db
+    PGUSER: ${POSTGRES_USER:-ncd}
+    PGDATABASE: ${POSTGRES_DB:-ncd}
+    PGPASSWORD: ${POSTGRES_PASSWORD:-ncd_local_password}
+    ADMIN_KEY: ${ADMIN_KEY:-local-admin-key-change-before-deploy}
+    JWT_SECRET: ${JWT_SECRET:-local-jwt-secret-at-least-32-characters}
+    PAN_SECRET: ${PAN_SECRET:-local-pan-secret-at-least-32-characters}
+    PORT: "3000"
+
+services:
+  db:
+    image: postgres:18-bookworm
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ncd}
+      POSTGRES_DB: ${POSTGRES_DB:-ncd}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ncd_local_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["node", "dist/src/migrate.js"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${API_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
