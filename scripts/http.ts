@@ -90,7 +90,10 @@ async function http2(origin: URL, concurrency: number): Promise<Transport> {
     request(method, path, headers, data, onSend) {
       const session = sessions[next++ % sessions.length]!;
       return new Promise((resolve, reject) => {
-        const stream = session.request({ ":method": method, ":path": path, ...headers });
+        const requestHeaders = method === "POST" && data === undefined
+          ? { ...headers, "content-length": "0" }
+          : headers;
+        const stream = session.request({ ":method": method, ":path": path, ...requestHeaders });
         const deadline = setTimeout(() => stream.destroy(new Error("HTTP/2 request timed out")), timeout);
         let status = 0;
         let replay = false;

@@ -2,6 +2,12 @@
 
 A TypeScript and Fastify JSON API that allocates public NCD units through PostgreSQL transactions. The order book enforces category quotas, issue-wide series caps, PAN limits, idempotency, and first-come-first-served sequence numbers in commit order.
 
+## Public deployment
+
+The API is hosted on an Oracle Always Free E2.1 Micro. Public endpoints require no key for [liveness](https://130.210.36.55/healthz), [database readiness](https://130.210.36.55/readyz), [metrics](https://130.210.36.55/metrics), and the [closed smoke-test issue](https://130.210.36.55/issues/9a9ce065-e1c4-43f1-a757-ba5897a5aecf). The project owner shares the admin key privately.
+
+The Micro runs the compiled API and PostgreSQL under systemd with Caddy for HTTPS. Docker Compose builds the same API and applies the same database migrations for local verification.
+
 ## Start locally
 
 With Docker Engine and Compose installed, a clean checkout starts with:
@@ -32,6 +38,7 @@ docker compose exec -T api node --test 'dist/test/*.test.js'
 | `GET /healthz`, `GET /readyz`, `GET /metrics` | Public | Process health, database readiness, and Prometheus exposition. |
 
 Admin calls take `X-Admin-Key`. Investor calls take `Authorization: Bearer <token>`. All responses include `X-Request-Id`.
+Send `Content-Length: 0` on the close and withdraw requests, which have no payload.
 
 ```sh
 BASE_URL=http://127.0.0.1:3000

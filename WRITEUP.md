@@ -16,7 +16,9 @@ Withdrawal locks the PAN and issue, then changes the application's status only w
 
 The issue-row lock, transaction write cost, synchronous commit, and HTTP/DB queues bound hot-issue throughput. The one-call transaction minimizes lock hold time across the API-to-DB boundary. Separate pools keep readiness and close responsive during the apply queue. The next optimization would be to measure lock wait and WAL flush time independently. Issuing positive allocations through one sequencer remains necessary to preserve commit order. A future design could reduce contention from clearly exhausted requests once it can prove a consistent decline across withdrawals and closure.
 
-A localhost HTTP run against PostgreSQL 18 seeded 25,000 clients and reached 20,000 requests in flight. It recorded 750 acceptances, 2,000 replays, 5,311 new `issue_closed` declines, no 5xx or transport errors, and 57 reconciled state snapshots. Retail used all 20,000 units. Client-observed p50 was 3,778 ms and p99 was 6,327 ms. During a real local database restart, readiness returned 503, liveness stayed at 200, and the original balances were intact after recovery. A public OCI run requires an available Always Free VM.
+A localhost HTTP run against PostgreSQL 18 seeded 25,000 clients and reached 20,000 requests in flight. It recorded 750 acceptances, 2,000 replays, 5,311 new `issue_closed` declines, no 5xx or transport errors, and 57 reconciled state snapshots. Retail used all 20,000 units. Client-observed p50 was 3,778 ms and p99 was 6,327 ms. During a real local database restart, readiness returned 503, liveness stayed at 200, and the original balances were intact after recovery.
+
+The public HTTPS smoke test on the Oracle Always Free E2.1 Micro reached 200 requests in flight with zero server or transport errors. It recorded 25 acceptances and 20 replays, reconciled all 660 Retail units, and passed the close and metrics checks. Client-observed p50 was 1,005 ms and p99 was 1,365 ms. The first full public run disconnected during client seeding, before applications were sent.
 
 ## Exchange delivery and availability
 
