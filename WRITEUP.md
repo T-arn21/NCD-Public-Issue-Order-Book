@@ -18,7 +18,9 @@ The issue-row lock, transaction write cost, synchronous commit, and HTTP/DB queu
 
 A localhost HTTP run against PostgreSQL 18 seeded 25,000 clients and reached 20,000 requests in flight. It recorded 750 acceptances, 2,000 replays, 5,311 new `issue_closed` declines, no 5xx or transport errors, and 57 reconciled state snapshots. Retail used all 20,000 units. Client-observed p50 was 3,778 ms and p99 was 6,327 ms. During a real local database restart, readiness returned 503, liveness stayed at 200, and the original balances were intact after recovery.
 
-The public HTTPS smoke test on the Oracle Always Free E2.1 Micro reached 200 requests in flight with zero server or transport errors. It recorded 25 acceptances and 20 replays, reconciled all 660 Retail units, and passed the close and metrics checks. Client-observed p50 was 1,005 ms and p99 was 1,365 ms. The first full public run disconnected during client seeding, before applications were sent.
+After an Oracle VM reboot, public HTTPS liveness, readiness, metrics, and the original smoke-test balances recovered. A subsequent public HTTPS run seeded 1,000 synthetic clients and reached 2,000 requests in flight. It recorded 250 acceptances, 200 replays, 452 new `issue_closed` declines, zero server or transport errors, and 60 reconciled state snapshots. Retail used all 6,660 units. Client-observed p50 was 6,064 ms and p99 was 9,854 ms. The full public run disconnected during client seeding, before applications were sent. [Public benchmark issue](https://130.210.36.55/issues/4cd488a3-2129-47a4-8b29-aa41a42d158f)
+
+During a controlled PostgreSQL stop on the Oracle VM, HTTPS liveness returned 200 and readiness returned 503. Public readiness returned 200 after PostgreSQL started again.
 
 ## Exchange delivery and availability
 

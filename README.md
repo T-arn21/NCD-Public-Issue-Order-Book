@@ -4,7 +4,7 @@ A TypeScript and Fastify JSON API that allocates public NCD units through Postgr
 
 ## Public deployment
 
-The API is hosted on an Oracle Always Free E2.1 Micro. Public endpoints require no key for [liveness](https://130.210.36.55/healthz), [database readiness](https://130.210.36.55/readyz), [metrics](https://130.210.36.55/metrics), and the [closed smoke-test issue](https://130.210.36.55/issues/9a9ce065-e1c4-43f1-a757-ba5897a5aecf). The project owner shares the admin key privately.
+The API is hosted on an Oracle Always Free E2.1 Micro. Public endpoints require no key for [liveness](https://130.210.36.55/healthz), [database readiness](https://130.210.36.55/readyz), [metrics](https://130.210.36.55/metrics), and the [closed public benchmark issue](https://130.210.36.55/issues/4cd488a3-2129-47a4-8b29-aa41a42d158f). The project owner shares the admin key privately.
 
 The Micro runs the compiled API and PostgreSQL under systemd with Caddy for HTTPS. Docker Compose builds the same API and applies the same database migrations for local verification.
 
